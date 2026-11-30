@@ -1,6 +1,6 @@
 // Main component
 export { LandingPageBuilder } from './components/LandingPageBuilder'
-export type { LandingPageBuilderProps } from './components/LandingPageBuilder'
+export type { LandingPageBuilderProps, LandingPageBuilderHandle, LandingPageBuilderLabels } from './components/LandingPageBuilder'
 
 // Renderer
 export { LandingPageRenderer } from './components/LandingPageRenderer/LandingPageRenderer'
