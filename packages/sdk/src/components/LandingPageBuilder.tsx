@@ -137,7 +137,7 @@ export const LandingPageBuilder = forwardRef<LandingPageBuilderHandle, LandingPa
     }
   };
 
-  // --- Saved state (BYT-832) ---
+  // --- Saved state ---
   const l = { ...DEFAULT_LABELS, ...labels };
   // JSON of the project as last saved; null until the effects above have loaded it into the store
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
