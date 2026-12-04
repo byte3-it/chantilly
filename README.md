@@ -66,6 +66,26 @@ onSave={(project) => {
 
 The output is a self-contained HTML file that loads Tailwind CSS from CDN.
 
+## Rich text editor
+
+A simple text editor (heading, bold, italic, bulleted and numbered lists, links, images) that produces HTML.
+It uses the browser's own editing, with no editor library.
+
+```tsx
+import { RichTextEditor } from '@byte3-it/chantilly'
+
+<RichTextEditor
+  key={language}                 // the value is read only on mount: change the key to load other content
+  value={html}
+  onChange={setHtml}             // "" when empty
+  onUploadImage={async (file) => uploadAndGetUrl(file)}  // return the URL, or null to cancel; omit to hide the button
+  labels={{ bulletList: 'Elenco', image: 'Immagine' }}   // optional, English by default
+  placeholder="Write something…"
+/>
+```
+
+The HTML comes from the browser: clean it on your server (allow-list of tags and URL schemes) before showing it to other people.
+
 ## File manager
 
 Provide a `FileManagerConfig` to enable the image picker inside the Image block editor:
