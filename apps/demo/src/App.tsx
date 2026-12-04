@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import { Zap, ExternalLink, Type, Info, Copy, Image } from 'lucide-react'
-import { LandingPageBuilder, LandingPageRenderer, exportProject } from '@byte3-it/chantilly'
+import { LandingPageBuilder, LandingPageRenderer, RichTextEditor, exportProject } from '@byte3-it/chantilly'
 import type { Project, CustomBlockDefinition, TemplateDefinition } from '@byte3-it/chantilly'
 import { saveProject, loadProject } from './mockStorage'
 import { mockFileManager } from './mockFileManager'
@@ -275,6 +275,7 @@ function AppBar({ mode, onModeChange }: { mode: 'web' | 'email'; onModeChange: (
       <span className="text-sm font-semibold text-gray-800 mr-6">Landing Page Builder</span>
       <NavLink to="/" end className={navLinkClass}>Builder</NavLink>
       <NavLink to="/json" className={navLinkClass}>JSON</NavLink>
+      <NavLink to="/rich-text" className={navLinkClass}>Rich text</NavLink>
       {isEmail
         ? <span className={disabledTabCls} title="Not available in email mode">HTML Preview</span>
         : <NavLink to="/html" className={navLinkClass}>HTML Preview</NavLink>
@@ -474,6 +475,31 @@ function SendEmailPage() {
   )
 }
 
+function RichTextPage() {
+  const [html, setHtml] = useState('<h2>Welcome</h2><p>Try <b>bold</b>, <i>italic</i>, lists and <a href="https://example.com">links</a>.</p>')
+
+  return (
+    <div className="h-full overflow-auto bg-gray-50">
+      <div className="max-w-3xl mx-auto px-6 py-10 flex flex-col gap-6">
+        <RichTextEditor
+          value={html}
+          onChange={setHtml}
+          placeholder="Write something…"
+          // the demo has no storage: a random picture stands in for the uploaded file
+          onUploadImage={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 800))
+            return `https://picsum.photos/seed/${Date.now()}/800/400`
+          }}
+        />
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-gray-800">HTML (onChange)</h2>
+          <pre className="bg-white border border-gray-200 rounded-md p-4 text-xs whitespace-pre-wrap break-all">{html}</pre>
+        </section>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [mode, setMode] = useState<'web' | 'email'>('web')
 
@@ -485,6 +511,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<BuilderPage mode={mode} />} />
             <Route path="/json" element={<JsonPage />} />
+            <Route path="/rich-text" element={<RichTextPage />} />
             <Route path="/html" element={<HtmlPage />} />
             <Route path="/send-email" element={<SendEmailPage />} />
           </Routes>

@@ -2,6 +2,10 @@
 export { LandingPageBuilder } from './components/LandingPageBuilder'
 export type { LandingPageBuilderProps, LandingPageBuilderHandle, LandingPageBuilderLabels } from './components/LandingPageBuilder'
 
+// Rich text editor (headings, bold, italic, lists, links, images → HTML)
+export { RichTextEditor } from './components/RichTextEditor/RichTextEditor'
+export type { RichTextEditorProps, RichTextEditorLabels } from './components/RichTextEditor/RichTextEditor'
+
 // Renderer
 export { LandingPageRenderer } from './components/LandingPageRenderer/LandingPageRenderer'
 export type { LandingPageRendererProps } from './components/LandingPageRenderer/LandingPageRenderer'
