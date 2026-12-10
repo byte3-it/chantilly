@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { parseInlineFormatting } from "../../lib/parseInlineFormatting";
+import { isValidLink } from "../../lib/isValidLink";
 import type {
   Project,
   Block,
@@ -54,9 +55,21 @@ function RenderText({ block }: { block: TextBlock }) {
 
 function RenderImage({ block }: { block: ImageBlock }) {
   if (!block.src) return null;
+  const img = <img src={block.src} alt={block.alt} className={`${block.width} h-auto rounded`} />;
   return (
     <div className={alignToFlex(block.textAlign)}>
-      <img src={block.src} alt={block.alt} className={`${block.width} h-auto rounded`} />
+      {isValidLink(block.href) ? (
+        <a
+          href={block.href}
+          target={block.openInNewTab ? "_blank" : undefined}
+          rel={block.openInNewTab ? "noopener noreferrer" : undefined}
+          style={{ display: "contents" }}
+        >
+          {img}
+        </a>
+      ) : (
+        img
+      )}
     </div>
   );
 }

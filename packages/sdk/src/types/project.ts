@@ -48,6 +48,8 @@ export interface ImageBlock extends BaseBlock {
   alt: string
   width: 'w-full' | 'w-1/2' | 'w-auto'
   textAlign: TailwindTextAlign
+  href?: string          // link opened when the image is clicked
+  openInNewTab?: boolean // web only
 }
 
 export interface ButtonBlock extends BaseBlock {

@@ -1,6 +1,7 @@
 import type { Block, Project, ProjectSettings } from '../types/project'
 import { DEFAULT_PROJECT_SETTINGS } from '../types/project'
 import { parseInlineFormattingToHtml } from '../lib/parseInlineFormatting'
+import { isValidLink } from '../lib/isValidLink'
 
 function escape(str: string): string {
   return str
@@ -89,12 +90,14 @@ function renderBlock(block: Block, s: ProjectSettings): string {
 
     case 'image': {
       if (!block.src) return ''
-      const imgStyle = `${IMG_WIDTH[block.width] ?? 'width:100%;'}height:auto;display:block;border-radius:4px;`
+      const imgStyle = `${IMG_WIDTH[block.width] ?? 'width:100%;'}height:auto;display:block;border:0;border-radius:4px;`
       const tdAlign =
         block.textAlign === 'text-center' ? 'center'
         : block.textAlign === 'text-right' ? 'right'
         : 'left'
-      return row(`          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="${tdAlign}"><img src="${escape(block.src)}" alt="${escape(block.alt)}" style="${imgStyle}" /></td></tr></table>`)
+      const img = `<img src="${escape(block.src)}" alt="${escape(block.alt)}" style="${imgStyle}" />`
+      const content = isValidLink(block.href) ? `<a href="${escape(block.href)}">${img}</a>` : img
+      return row(`          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="${tdAlign}">${content}</td></tr></table>`)
     }
 
     case 'button': {

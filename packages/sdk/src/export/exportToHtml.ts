@@ -1,6 +1,7 @@
 import type { Block, Project, ProjectSettings } from '../types/project'
 import { DEFAULT_PROJECT_SETTINGS } from '../types/project'
 import { parseInlineFormattingToHtml } from '../lib/parseInlineFormatting'
+import { isValidLink } from '../lib/isValidLink'
 
 function escape(str: string): string {
   return str
@@ -30,7 +31,12 @@ function renderBlock(block: Block, s: ProjectSettings): string {
           : ''
       const wrapper = wrapAlign ? `<div class="${wrapAlign}">` : ''
       const wrapperClose = wrapAlign ? '</div>' : ''
-      return `    ${wrapper}<img src="${escape(block.src)}" alt="${escape(block.alt)}" class="${block.width} h-auto" />${wrapperClose}`
+      const img = `<img src="${escape(block.src)}" alt="${escape(block.alt)}" class="${block.width} h-auto" />`
+      const target = block.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''
+      const content = isValidLink(block.href)
+        ? `<a href="${escape(block.href)}"${target} style="display:contents">${img}</a>`
+        : img
+      return `    ${wrapper}${content}${wrapperClose}`
     }
     case 'button': {
       const sizes = { sm: 'px-3 py-1.5 text-sm', md: 'px-5 py-2 text-base', lg: 'px-7 py-3 text-lg' }
