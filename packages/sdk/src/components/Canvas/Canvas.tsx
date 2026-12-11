@@ -1,10 +1,10 @@
 import React, { useContext } from 'react'
 import { useDroppable } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useBuilderStore } from '../../store/builderStore'
 import { DEFAULT_PROJECT_SETTINGS } from '../../types/project'
 import { PreviewModeContext } from '../PreviewModeContext'
 import { CanvasBlock } from './CanvasBlock'
+import { DropTargetContext } from './DropTargetContext'
 
 export function Canvas() {
   const { project, selectedBlockId, selectBlock } = useBuilderStore()
@@ -13,7 +13,9 @@ export function Canvas() {
     project.settings?.backgroundColor ?? DEFAULT_PROJECT_SETTINGS.backgroundColor
   const blocks = project.blocks
 
-  const { setNodeRef, isOver } = useDroppable({ id: 'canvas-droppable' })
+  const { setNodeRef } = useDroppable({ id: 'canvas-droppable' })
+  // Highlight the page when the dragged block will go at its end (e.g. the page is empty)
+  const isOver = useContext(DropTargetContext)?.kind === 'page'
 
   return (
     <div
@@ -40,17 +42,15 @@ export function Canvas() {
               </div>
             </div>
           ) : (
-            <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
-              <div className="flex flex-col gap-4 pl-8 pr-8">
-                {blocks.map((block) => (
-                  <CanvasBlock
-                    key={block.id}
-                    block={block}
-                    isSelected={selectedBlockId === block.id}
-                  />
-                ))}
-              </div>
-            </SortableContext>
+            <div className="flex flex-col gap-4 pl-8 pr-8">
+              {blocks.map((block) => (
+                <CanvasBlock
+                  key={block.id}
+                  block={block}
+                  isSelected={selectedBlockId === block.id}
+                />
+              ))}
+            </div>
           )}
         </div>
       </div>

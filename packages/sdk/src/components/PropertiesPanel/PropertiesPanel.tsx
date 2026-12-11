@@ -10,7 +10,10 @@ import { SpacerEditor } from './editors/SpacerEditor'
 import { CustomBlockEditor } from './editors/CustomBlockEditor'
 import { CountdownEditor } from './editors/CountdownEditor'
 import { TableEditor } from './editors/TableEditor'
+import { ColumnsEditor } from './editors/ColumnsEditor'
 import type { Block } from '../../types/project'
+import { findBlock } from '../../lib/blockTree'
+import { BLOCK_LABELS } from '../../lib/blockLabels'
 
 function EditorFor({ block }: { block: Block }) {
   switch (block.type) {
@@ -22,25 +25,14 @@ function EditorFor({ block }: { block: Block }) {
     case 'spacer': return <SpacerEditor block={block} />
     case 'countdown': return <CountdownEditor block={block} />
     case 'table': return <TableEditor block={block} />
+    case 'columns': return <ColumnsEditor block={block} />
     case 'custom': return <CustomBlockEditor block={block} />
   }
 }
 
-const BLOCK_LABELS: Record<string, string> = {
-  heading: 'Heading',
-  text: 'Text',
-  image: 'Image',
-  button: 'Button',
-  divider: 'Divider',
-  spacer: 'Spacer',
-  countdown: 'Countdown',
-  table: 'Table',
-  custom: 'Custom Block',
-}
-
 export function PropertiesPanel() {
   const { project, selectedBlockId, selectBlock } = useBuilderStore()
-  const block = project.blocks.find((b) => b.id === selectedBlockId)
+  const block = selectedBlockId ? findBlock(project.blocks, selectedBlockId) : undefined
 
   return (
     <div className="w-80 bg-white border-l border-gray-200 flex flex-col">

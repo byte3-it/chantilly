@@ -81,5 +81,12 @@ export function createDefaultBlock(type: BlockType): Block {
         textColor: '#111827',
       }
     }
+    case 'columns':
+      return {
+        id,
+        type: 'columns',
+        layout: 2,
+        columns: [[], []],
+      }
   }
 }

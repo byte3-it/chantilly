@@ -17,7 +17,7 @@ export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   secondaryTextColor: '#111827',
   secondaryBorderColor: '#d1d5db',
 }
-export type BlockType = 'heading' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'countdown' | 'table'
+export type BlockType = 'heading' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'countdown' | 'table' | 'columns'
 
 interface BaseBlock {
   id: string
@@ -48,6 +48,8 @@ export interface ImageBlock extends BaseBlock {
   alt: string
   width: 'w-full' | 'w-1/2' | 'w-auto'
   textAlign: TailwindTextAlign
+  href?: string          // link opened when the image is clicked
+  openInNewTab?: boolean // web only
 }
 
 export interface ButtonBlock extends BaseBlock {
@@ -87,6 +89,14 @@ export interface TableBlock extends BaseBlock {
   textColor: string
 }
 
+export interface ColumnsBlock extends BaseBlock {
+  type: 'columns'
+  layout: 1 | 2
+  // [left, right]. With layout 1 only the left column is used.
+  // A column never contains another columns block.
+  columns: [Block[], Block[]]
+}
+
 import type { CustomBlock } from './customBlock'
 export type { CustomBlock }
 
@@ -99,6 +109,7 @@ export type Block =
   | SpacerBlock
   | CountdownBlock
   | TableBlock
+  | ColumnsBlock
   | CustomBlock
 
 export interface Project {

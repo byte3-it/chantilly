@@ -1,6 +1,7 @@
 import type { Block, Project, ProjectSettings } from '../types/project'
 import { DEFAULT_PROJECT_SETTINGS } from '../types/project'
 import { parseInlineFormattingToHtml } from '../lib/parseInlineFormatting'
+import { isValidLink } from '../lib/isValidLink'
 
 function escape(str: string): string {
   return str
@@ -89,12 +90,14 @@ function renderBlock(block: Block, s: ProjectSettings): string {
 
     case 'image': {
       if (!block.src) return ''
-      const imgStyle = `${IMG_WIDTH[block.width] ?? 'width:100%;'}height:auto;display:block;border-radius:4px;`
+      const imgStyle = `${IMG_WIDTH[block.width] ?? 'width:100%;'}height:auto;display:block;border:0;border-radius:4px;`
       const tdAlign =
         block.textAlign === 'text-center' ? 'center'
         : block.textAlign === 'text-right' ? 'right'
         : 'left'
-      return row(`          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="${tdAlign}"><img src="${escape(block.src)}" alt="${escape(block.alt)}" style="${imgStyle}" /></td></tr></table>`)
+      const img = `<img src="${escape(block.src)}" alt="${escape(block.alt)}" style="${imgStyle}" />`
+      const content = isValidLink(block.href) ? `<a href="${escape(block.href)}">${img}</a>` : img
+      return row(`          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="${tdAlign}">${content}</td></tr></table>`)
     }
 
     case 'button': {
@@ -162,6 +165,20 @@ function renderBlock(block: Block, s: ProjectSettings): string {
       return row(`          <table cellpadding="0" cellspacing="0" border="0" style="${tableStyle}">${rowsHtml}</table>`)
     }
 
+    case 'columns': {
+      // Each inner block is already a table row (<tr>) with its own bottom spacing
+      const renderList = (list: Block[]) => list.map((b) => renderBlock(b, s)).filter(Boolean).join('\n')
+      if (block.layout === 1) return renderList(block.columns[0])
+
+      // Two table cells side by side. On narrow screens the "chantilly-col" rule
+      // in <head> turns them into full-width rows (left first, then right).
+      const cell = (list: Block[], padding: string) =>
+        `<td class="chantilly-col" width="50%" valign="top" style="width:50%;${padding}"><table width="100%" cellpadding="0" cellspacing="0" border="0">\n${renderList(list)}\n</table></td>`
+      return `        <tr><td>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${cell(block.columns[0], 'padding-right:8px;')}${cell(block.columns[1], 'padding-left:8px;')}</tr></table>
+        </td></tr>`
+    }
+
     case 'custom': {
       const tdAlign =
         block.textAlign === 'text-center' ? 'center'
@@ -197,6 +214,11 @@ export function exportToEmail(project: Project): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escape(project.meta.title || project.name)}</title>
   ${project.meta.description ? `<meta name="description" content="${escape(project.meta.description)}" />` : ''}
+  <style>
+    @media only screen and (max-width: 600px) {
+      .chantilly-col { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; }
+    }
+  </style>
 </head>
 <body style="margin:0;padding:0;font-family:sans-serif;-webkit-font-smoothing:antialiased;background-color:${s.backgroundColor};">
   <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${s.backgroundColor};">

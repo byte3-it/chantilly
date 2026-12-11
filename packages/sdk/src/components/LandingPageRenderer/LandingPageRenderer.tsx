@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { parseInlineFormatting } from "../../lib/parseInlineFormatting";
+import { isValidLink } from "../../lib/isValidLink";
 import type {
   Project,
   Block,
@@ -11,6 +12,7 @@ import type {
   SpacerBlock,
   CountdownBlock,
   TableBlock,
+  ColumnsBlock,
   ProjectSettings,
 } from "../../types/project";
 import { DEFAULT_PROJECT_SETTINGS } from "../../types/project";
@@ -54,9 +56,21 @@ function RenderText({ block }: { block: TextBlock }) {
 
 function RenderImage({ block }: { block: ImageBlock }) {
   if (!block.src) return null;
+  const img = <img src={block.src} alt={block.alt} className={`${block.width} h-auto rounded`} />;
   return (
     <div className={alignToFlex(block.textAlign)}>
-      <img src={block.src} alt={block.alt} className={`${block.width} h-auto rounded`} />
+      {isValidLink(block.href) ? (
+        <a
+          href={block.href}
+          target={block.openInNewTab ? "_blank" : undefined}
+          rel={block.openInNewTab ? "noopener noreferrer" : undefined}
+          style={{ display: "contents" }}
+        >
+          {img}
+        </a>
+      ) : (
+        img
+      )}
     </div>
   );
 }
@@ -217,6 +231,26 @@ function RenderCustomBlock({ block, settings }: { block: CustomBlock; settings: 
   );
 }
 
+function RenderColumns({ block, settings }: { block: ColumnsBlock; settings: ProjectSettings }) {
+  const column = (list: Block[]) => (
+    <div className="flex flex-col gap-4 min-w-0">
+      {list.map((b) => (
+        <div key={b.id}>
+          <RenderBlock block={b} settings={settings} />
+        </div>
+      ))}
+    </div>
+  );
+  if (block.layout === 1) return column(block.columns[0]);
+  // One column on small screens (left first, then right), two from "md" up
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {column(block.columns[0])}
+      {column(block.columns[1])}
+    </div>
+  );
+}
+
 function RenderBlock({ block, settings }: { block: Block; settings: ProjectSettings }) {
   switch (block.type) {
     case "heading":
@@ -235,6 +269,8 @@ function RenderBlock({ block, settings }: { block: Block; settings: ProjectSetti
       return <RenderCountdown block={block} />;
     case "table":
       return <RenderTable block={block} />;
+    case "columns":
+      return <RenderColumns block={block} settings={settings} />;
     case "custom":
       return <RenderCustomBlock block={block} settings={settings} />;
   }
