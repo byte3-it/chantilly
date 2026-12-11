@@ -1,13 +1,17 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
+  Active,
+  CollisionDetection,
   DndContext,
   DragEndEvent,
+  DragMoveEvent,
   DragOverlay,
   DragStartEvent,
   PointerSensor,
   useSensor,
   useSensors,
   closestCenter,
+  pointerWithin,
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Save, Undo2, Monitor, Smartphone, LayoutTemplate, Settings } from "lucide-react";
@@ -17,6 +21,10 @@ import type { CustomBlockDefinition } from "../types/customBlock";
 import type { TemplateDefinition } from "../types/template";
 import { useBuilderStore } from "../store/builderStore";
 import { createCustomBlock } from "../lib/createCustomBlock";
+import { createDefaultBlock } from "../lib/blockDefaults";
+import { findBlock, targetForColumns, type DropTarget } from "../lib/blockTree";
+import { BLOCK_LABELS } from "../lib/blockLabels";
+import { DropTargetContext } from "./Canvas/DropTargetContext";
 import { Sidebar } from "./Sidebar/Sidebar";
 import { Canvas } from "./Canvas/Canvas";
 import { PropertiesPanel } from "./PropertiesPanel/PropertiesPanel";
@@ -84,7 +92,7 @@ export const LandingPageBuilder = forwardRef<LandingPageBuilderHandle, LandingPa
   disabled = false,
   mode = 'web',
 }, ref) {
-  const { project, history, loadProject, addBlock, addBlockDirect, moveBlock, updateProject, undo } = useBuilderStore();
+  const { project, history, loadProject, addBlockAt, moveBlockTo, updateProject, undo } = useBuilderStore();
   const [previewMode, setPreviewMode] = useState<PreviewMode>("desktop");
   const [showTemplates, setShowTemplates] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -103,37 +111,131 @@ export const LandingPageBuilder = forwardRef<LandingPageBuilderHandle, LandingPa
     updateProject({ mode });
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) return;
+  // --- Drag and drop ---
+  // Something is dragged either from the sidebar ("palette": a new block) or by the ⋮⋮ handle
+  // of a block already on the page ("canvas"). While dragging we keep `dropTarget` up to date
+  // (the canvas draws the blue line from it) and on drop we add or move the block there.
+  type DragData = { source?: "palette" | "canvas"; type?: string; customBlockDefId?: string };
 
-    const activeData = active.data.current as {
-      source: "palette" | "canvas";
-      type?: string;
-      customBlockDefId?: string;
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [dragLabel, setDragLabel] = useState<string | null>(null);
+
+  const draggedType = (active: Active) => {
+    const data = active.data.current as DragData | undefined;
+    if (data?.source === "palette") return data.customBlockDefId ? "custom" : data.type;
+    return findBlock(project.blocks, String(active.id))?.type;
+  };
+
+  // Which drop area is under the pointer
+  const collisionDetection: CollisionDetection = (args) => {
+    // A block can't be dropped on itself, and a columns block not inside itself
+    const activeId = String(args.active.id);
+    const excluded = new Set([activeId, `column-${activeId}-0`, `column-${activeId}-1`]);
+    const activeBlock = findBlock(project.blocks, activeId);
+    if (activeBlock?.type === "columns") {
+      [...activeBlock.columns[0], ...activeBlock.columns[1]].forEach((b) => excluded.add(b.id));
+    }
+    const containers = args.droppableContainers.filter((c) => !excluded.has(String(c.id)));
+
+    // "Closest to the pointer" among some of the drop areas
+    const closestTo = (ids: Set<string>) => {
+      const p = args.pointerCoordinates;
+      return closestCenter({
+        ...args,
+        droppableContainers: containers.filter((c) => ids.has(String(c.id))),
+        collisionRect: p ? { top: p.y, bottom: p.y, left: p.x, right: p.x, width: 0, height: 0 } : args.collisionRect,
+      });
     };
 
-    if (activeData.source === "palette") {
-      const overId = over.id as string;
-      const afterId = overId !== "canvas-droppable" ? overId : undefined;
-      if (activeData.customBlockDefId) {
-        const def = customBlocks.find((d) => d.id === activeData.customBlockDefId);
-        if (def) addBlockDirect(createCustomBlock(def), afterId);
-      } else if (activeData.type) {
-        addBlock(activeData.type as Parameters<typeof addBlock>[0], afterId);
-      }
-      return;
+    const under = pointerWithin({ ...args, droppableContainers: containers });
+    if (under.length === 0) return []; // pointer outside the page: dropping does nothing
+
+    // Several areas can be under the pointer (page > columns block > column > block):
+    // the smallest one is the most precise.
+    const area = (id: string | number) => {
+      const rect = args.droppableRects.get(id);
+      return rect ? rect.width * rect.height : Infinity;
+    };
+    const smallest = under
+      .filter((c) => c.id !== "canvas-droppable")
+      .sort((a, b) => area(a.id) - area(b.id))[0];
+
+    if (!smallest) {
+      // On the page but between blocks: the closest block of the page
+      const closest = closestTo(new Set(project.blocks.map((b) => b.id)));
+      return closest.length > 0 ? closest : under;
     }
 
-    if (activeData.source === "canvas") {
-      const overId = over.id as string;
-      if (overId === "canvas-droppable") return;
-      const blocks = project.blocks;
-      const fromIdx = blocks.findIndex((b) => b.id === active.id);
-      const toIdx = blocks.findIndex((b) => b.id === overId);
-      if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
-        moveBlock(active.id as string, toIdx);
+    const data = containers.find((c) => c.id === smallest.id)?.data.current as
+      | { source?: string; columnsId?: string; column?: 0 | 1 }
+      | undefined;
+    if (data?.source === "column" && data.columnsId && data.column !== undefined) {
+      // In a column but between its blocks: the closest block of that column
+      const columns = findBlock(project.blocks, data.columnsId);
+      if (columns?.type === "columns") {
+        const closest = closestTo(new Set(columns.columns[data.column].map((b) => b.id)));
+        if (closest.length > 0) return closest;
       }
+    }
+    return [smallest];
+  };
+
+  // Turns "what is under the pointer" into "where the block will land"
+  const getDropTarget = (event: DragMoveEvent | DragEndEvent): DropTarget | null => {
+    const { active, over, activatorEvent, delta } = event;
+    if (!over) return null;
+    const overData = over.data.current as { source?: string; columnsId?: string; column?: 0 | 1 } | undefined;
+
+    let target: DropTarget;
+    if (over.id === "canvas-droppable") {
+      target = { kind: "page" };
+    } else if (overData?.source === "column" && overData.columnsId && overData.column !== undefined) {
+      target = { kind: "column", columnsId: overData.columnsId, column: overData.column };
+    } else {
+      // Over a block: upper half = before it, lower half = after it
+      const startY = activatorEvent && "clientY" in activatorEvent ? (activatorEvent as PointerEvent).clientY : 0;
+      const pointerY = startY + delta.y;
+      const middle = over.rect.top + over.rect.height / 2;
+      target = { kind: "block", targetId: String(over.id), position: pointerY < middle ? "before" : "after" };
+    }
+    // Columns can't go inside a column: show (and use) the place next to that columns block
+    return draggedType(active) === "columns" ? targetForColumns(project.blocks, target) : target;
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const data = event.active.data.current as DragData | undefined;
+    const def = data?.customBlockDefId ? customBlocks.find((d) => d.id === data.customBlockDefId) : undefined;
+    const type = draggedType(event.active);
+    setDragLabel(def?.label ?? (type ? BLOCK_LABELS[type] : null) ?? "Block");
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    const next = getDropTarget(event);
+    // Called on every mouse move: only re-render when the target really changes
+    setDropTarget((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  };
+
+  const clearDrag = () => {
+    setDropTarget(null);
+    setDragLabel(null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const target = getDropTarget(event);
+    clearDrag();
+    if (!target) return;
+
+    const data = event.active.data.current as DragData;
+    if (data.source === "palette") {
+      const def = data.customBlockDefId ? customBlocks.find((d) => d.id === data.customBlockDefId) : undefined;
+      const block = def
+        ? createCustomBlock(def)
+        : data.type
+          ? createDefaultBlock(data.type as Parameters<typeof createDefaultBlock>[0])
+          : undefined;
+      if (block) addBlockAt(block, target);
+    } else if (data.source === "canvas") {
+      moveBlockTo(String(event.active.id), target);
     }
   };
 
@@ -310,10 +412,27 @@ export const LandingPageBuilder = forwardRef<LandingPageBuilderHandle, LandingPa
 
               {/* Main layout */}
               <div className="flex flex-1 overflow-hidden">
-                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                  <Sidebar />
-                  <Canvas />
-                  <PropertiesPanel />
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={collisionDetection}
+                  onDragStart={handleDragStart}
+                  onDragMove={handleDragMove}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={clearDrag}
+                >
+                  <DropTargetContext.Provider value={dropTarget}>
+                    <Sidebar />
+                    <Canvas />
+                    <PropertiesPanel />
+                  </DropTargetContext.Provider>
+                  {/* Small label that follows the pointer while dragging */}
+                  <DragOverlay dropAnimation={null}>
+                    {dragLabel ? (
+                      <div className="inline-block px-3 py-1.5 rounded-md bg-white shadow-lg border border-blue-400 text-sm font-medium text-gray-700 whitespace-nowrap">
+                        {dragLabel}
+                      </div>
+                    ) : null}
+                  </DragOverlay>
                 </DndContext>
               </div>
             </div>

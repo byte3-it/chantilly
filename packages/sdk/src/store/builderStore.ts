@@ -4,6 +4,8 @@ import { DEFAULT_PROJECT_SETTINGS } from '../types/project'
 import { createDefaultBlock } from '../lib/blockDefaults'
 import { generateId } from '../lib/generateId'
 import { exportProject } from '../export/exportProject'
+import { moveBlockInTree, placeBlock, removeBlockFrom, updateBlockIn } from '../lib/blockTree'
+import type { DropTarget } from '../lib/blockTree'
 
 const MAX_HISTORY = 20
 
@@ -26,8 +28,13 @@ interface BuilderState {
   selectBlock: (id: string | null) => void
   addBlock: (type: BlockType, afterId?: string) => void
   addBlockDirect: (block: Block, afterId?: string) => void
+  /** Adds a block at a drop target: next to a block, at the end of a column or of the page. */
+  addBlockAt: (block: Block, target: DropTarget) => void
   removeBlock: (id: string) => void
+  /** Moves a top-level block to an index of the page. */
   moveBlock: (id: string, toIndex: number) => void
+  /** Moves a block (also inside or between columns) to a drop target. */
+  moveBlockTo: (id: string, target: DropTarget) => void
   updateBlock: (id: string, patch: Partial<Block>) => void
   updateProject: (patch: Partial<Omit<Project, 'blocks'>>) => void
   updateSettings: (patch: Partial<ProjectSettings>) => void
@@ -50,34 +57,21 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
   selectBlock: (id) => set({ selectedBlockId: id }),
 
   addBlock: (type, afterId) => {
-    const { project, history } = get()
-    const newBlock = createDefaultBlock(type)
-    const blocks = [...project.blocks]
-    if (afterId) {
-      const idx = blocks.findIndex((b) => b.id === afterId)
-      blocks.splice(idx + 1, 0, newBlock)
-    } else {
-      blocks.push(newBlock)
-    }
-    set({
-      history: pushHistory(history, project),
-      project: { ...project, blocks },
-      selectedBlockId: newBlock.id,
-    })
+    get().addBlockDirect(createDefaultBlock(type), afterId)
   },
 
   addBlockDirect: (block, afterId) => {
+    get().addBlockAt(
+      block,
+      afterId ? { kind: 'block', targetId: afterId, position: 'after' } : { kind: 'page' },
+    )
+  },
+
+  addBlockAt: (block, target) => {
     const { project, history } = get()
-    const blocks = [...project.blocks]
-    if (afterId) {
-      const idx = blocks.findIndex((b) => b.id === afterId)
-      blocks.splice(idx + 1, 0, block)
-    } else {
-      blocks.push(block)
-    }
     set({
       history: pushHistory(history, project),
-      project: { ...project, blocks },
+      project: { ...project, blocks: placeBlock(project.blocks, block, target) },
       selectedBlockId: block.id,
     })
   },
@@ -86,7 +80,7 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     const { project, history, selectedBlockId } = get()
     set({
       history: pushHistory(history, project),
-      project: { ...project, blocks: project.blocks.filter((b) => b.id !== id) },
+      project: { ...project, blocks: removeBlockFrom(project.blocks, id) },
       selectedBlockId: selectedBlockId === id ? null : selectedBlockId,
     })
   },
@@ -104,14 +98,22 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     })
   },
 
+  moveBlockTo: (id, target) => {
+    const { project, history } = get()
+    const blocks = moveBlockInTree(project.blocks, id, target)
+    if (blocks === project.blocks) return // nothing moved: no undo step
+    // One history entry, so a single Undo puts the block back
+    set({
+      history: pushHistory(history, project),
+      project: { ...project, blocks },
+    })
+  },
+
   updateBlock: (id, patch) => {
     const { project, history } = get()
     set({
       history: pushHistory(history, project),
-      project: {
-        ...project,
-        blocks: project.blocks.map((b) => (b.id === id ? ({ ...b, ...patch } as Block) : b)),
-      },
+      project: { ...project, blocks: updateBlockIn(project.blocks, id, patch) },
     })
   },
 

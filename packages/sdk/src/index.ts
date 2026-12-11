@@ -23,6 +23,7 @@ export type {
   SpacerBlock,
   CountdownBlock,
   TableBlock,
+  ColumnsBlock,
   TailwindTextAlign,
   ProjectSettings,
   DEFAULT_PROJECT_SETTINGS,

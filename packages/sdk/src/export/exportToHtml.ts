@@ -95,6 +95,16 @@ function renderBlock(block: Block, s: ProjectSettings): string {
 ${rowsHtml}
     </table>`
     }
+    case 'columns': {
+      const renderList = (list: Block[]) => list.map((b) => renderBlock(b, s)).filter(Boolean).join('\n')
+      const column = (list: Block[]) => `<div class="flex flex-col gap-4 min-w-0">\n${renderList(list)}\n    </div>`
+      if (block.layout === 1) return `    ${column(block.columns[0])}`
+      // One column on small screens (left first, then right), two from "md" up
+      return `    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    ${column(block.columns[0])}
+    ${column(block.columns[1])}
+    </div>`
+    }
     case 'custom': {
       const sizes = { sm: 'px-3 py-1.5 text-sm', md: 'px-5 py-2 text-base', lg: 'px-7 py-3 text-lg' }
       const alignClass =
